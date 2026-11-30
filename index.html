@@ -92,6 +92,17 @@
     // Active partner
     let html = notice ? `<div class="card"><p class="gold">${esc(notice)}</p></div>` : "";
     html += `<h1>${of}'s partner</h1>`;
+    (d.changes || []).forEach((c) => {
+      html += `
+        <div class="card">
+          <p>${of} wants to loosen a rule:</p>
+          <p class="gold">${esc(c.description)}</p>
+          <p class="muted">They chose to need a partner's yes first. If you approve, it applies after a 24-hour wait. The first partner to answer decides.</p>
+          <textarea id="cnote-${esc(c.id)}" placeholder="A note for ${of} (optional)"></textarea>
+          <button class="secondary" data-change="${esc(c.id)}" data-pick="keep">Keep the rule</button>
+          <button class="primary" data-change="${esc(c.id)}" data-pick="approve">Approve the change</button>
+        </div>`;
+    });
     if (d.request) {
       const mine = d.request.myResponse;
       html += `
@@ -105,7 +116,7 @@
           <textarea id="note" placeholder="A note of encouragement (optional)">${esc(mine?.note || "")}</textarea>
           <button class="primary" id="respond">${mine ? "Update my answer" : "Send my answer"}</button>
         </div>`;
-    } else {
+    } else if (!(d.changes || []).length) {
       html += `<div class="card"><p>There's nothing waiting for you right now. Thank you for standing with ${of}.</p></div>`;
     }
     html += `
@@ -135,6 +146,12 @@
       if (!chosen) return alertInline("Choose one of the two options first.");
       run("respond", { choice: chosen, note: document.getElementById("note").value }, "Thank you. Your answer has been sent.");
     });
+    document.querySelectorAll("[data-change]").forEach((b) => b.addEventListener("click", () => {
+      const id = b.dataset.change;
+      const note = (document.getElementById("cnote-" + id) || {}).value || "";
+      run("decideChange", { changeId: id, choice: b.dataset.pick, note },
+        b.dataset.pick === "approve" ? "Thank you. The change will apply after the 24-hour wait." : "Thank you. The rule stays as it is.");
+    }));
     on("encourage", () => {
       const note = document.getElementById("enc").value.trim();
       if (!note) return alertInline("Write a short message first.");
