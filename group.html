@@ -138,6 +138,12 @@
         ? `<p class="accent big">You kept it today.</p>`
         : `<button class="primary" id="kept">${g.kind === "plan" ? "I've done today's reading" : "I kept it today"}</button>`) : ""}
       ${(d.quiet || []).length && d.me.isLeader ? `<div class="card"><p class="big">Quiet for a few days</p><p>${d.quiet.map(esc).join(", ")}</p><p class="muted">Only you, as leader, see this.</p></div>` : ""}
+      ${d.me.isLeader && (d.people || []).length ? `<details class="card"><summary class="big">People in the group (${d.people.length})</summary>
+        ${d.people.map((p) => `<p>${esc(p.name)}${p.isLeader ? ", leader" : ` <button class="link" data-remove="${esc(p.id)}" data-name="${esc(p.name)}">Remove</button>`}</p>`).join("")}
+        <p class="muted">Someone you remove can't see the group any more. If the code has been passed around, issue a new one too, so they can't join again with it.</p>
+        <button class="link" id="newcode">Issue a new code</button>
+        <p class="muted">Group code: ${esc(g.code)}. Everyone already in the group carries on as before; only the new code lets people join.</p>
+      </details>` : ""}
       <h2>Encouragement</h2>
       <label for="msg">A word, a prayer or a verse for the group</label>
       <textarea id="msg" maxlength="500"></textarea>
@@ -162,6 +168,10 @@
     });
     document.querySelectorAll("[data-amen]").forEach((b) => b.addEventListener("click", () => act("amen", { postId: b.dataset.amen })));
     document.querySelectorAll("[data-hide]").forEach((b) => b.addEventListener("click", () => act("hide", { postId: b.dataset.hide })));
+    document.querySelectorAll("[data-remove]").forEach((b) => b.addEventListener("click", () => {
+      if (confirm(`Remove ${b.dataset.name} from the group?`)) act("remove", { memberId: b.dataset.remove });
+    }));
+    on("newcode", () => { if (confirm("Make a new code for this group? The old one will stop letting new people join.")) act("newCode"); });
   }
 
   start();
