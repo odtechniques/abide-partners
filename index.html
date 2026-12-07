@@ -41,6 +41,11 @@
   const token = params.get("t") || "";
   const ownerToken = params.get("o") || "";
   const server = (params.get("s") || "").replace(/\/$/, "");
+  // Partner links only ever point at Lambano's server on Supabase.
+  if (!/^https:\/\/[a-z0-9]{20}\.supabase\.co$/.test(server)) {
+    document.getElementById("app").innerHTML = '<p class="error">This link is incomplete. Use the button in the email you received.</p>';
+    return;
+  }
   let action = params.get("a") || "view";
   const app = document.getElementById("app");
 

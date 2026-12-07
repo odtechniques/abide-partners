@@ -48,10 +48,20 @@
   const params = new URLSearchParams(location.hash.slice(1));
   const code = (params.get("c") || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
   const server = (params.get("s") || "").replace(/\/$/, "");
+  if (!/^https:\/\/[a-z0-9]{20}\.supabase\.co$/.test(server)) {
+    document.getElementById("app").innerHTML = '<p class="error">This link is incomplete. Ask your group leader to send it again.</p>';
+    return;
+  }
+  // A member's key is saved together with the server it came from, and only ever sent back to that
+  // server. A link naming a different server starts afresh instead of handing the key over.
   const key = "lambano-group-" + code;
   const app = document.getElementById("app");
   let token = null;
-  try { token = localStorage.getItem(key); } catch (e) {}
+  try {
+    const saved = JSON.parse(localStorage.getItem(key) || "null");
+    if (saved && saved.server === server && typeof saved.token === "string") token = saved.token;
+  } catch (e) {}
+  const save = (t) => { try { localStorage.setItem(key, JSON.stringify({ server, token: t })); } catch (e) {} };
 
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
   const localToday = () => { const d = new Date(); return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); };
@@ -63,7 +73,7 @@
     });
     const body = await r.json().catch(() => ({}));
     if (!r.ok) {
-      if (r.status === 401) { try { localStorage.removeItem(key); } catch (e) {} token = null; }
+      if (r.status === 401) { try { if (token) localStorage.removeItem(key); } catch (e) {} token = null; }
       throw new Error(body.error || "Something went wrong. Please try again.");
     }
     return body;
@@ -96,7 +106,7 @@
         if (!name) return;
         try {
           const d = await call("join", { displayName: name });
-          token = d.token; try { localStorage.setItem(key, token); } catch (e) {}
+          token = d.token; save(token);
           render(d);
         } catch (e) { fail(e); }
       });
