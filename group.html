@@ -6,175 +6,26 @@
 <meta name="robots" content="noindex">
 <meta name="referrer" content="no-referrer">
 <title>Lambano · Group</title>
-<style>
-  :root { --ink:#1C1D1F; --panel:#252629; --accent:#A8BFA3; --soft:#E9E6E0; --muted:#A39E95; --line:#393A3E; --warn:#E3A68A; }
-  * { box-sizing: border-box; }
-  body { margin:0; background:var(--ink); color:var(--soft); font:17px/1.55 system-ui, -apple-system, "Segoe UI", sans-serif; }
-  main { max-width:560px; margin:0 auto; padding:32px 20px 60px; }
-  h1 { font:400 28px/1.2 Georgia, "Times New Roman", serif; margin:0 0 6px; }
-  h2 { font-size:19px; margin:28px 0 10px; }
-  .brand { color:var(--accent); letter-spacing:.08em; text-transform:uppercase; font-weight:600; font-size:13px; margin-bottom:24px; }
-  .card { background:var(--panel); border-radius:16px; padding:18px; margin:16px 0; }
-  p { margin:0 0 12px; }
-  .muted { color:var(--muted); font-size:15px; }
-  .accent { color:var(--accent); }
-  .big { font-size:21px; font-weight:600; }
-  button { font:600 16px system-ui, sans-serif; border:0; border-radius:12px; padding:14px 18px; width:100%; margin-top:10px; cursor:pointer; min-height:48px; }
-  .primary { background:var(--accent); color:#1C291E; }
-  .secondary { background:transparent; color:var(--soft); border:1px solid var(--line); }
-  .link { background:none; color:var(--accent); width:auto; padding:8px 0; margin:0 16px 0 0; min-height:44px; font-weight:500; }
-  input, textarea { width:100%; background:#18191b; color:var(--soft); border:1px solid var(--line); border-radius:10px; padding:12px; font:16px/1.45 system-ui, sans-serif; margin-top:6px; }
-  textarea { min-height:90px; }
-  label { font-size:15px; font-weight:600; display:block; margin-top:14px; }
-  .error { color:var(--warn); }
-  .bars { display:flex; gap:6px; align-items:flex-end; height:64px; margin-top:12px; }
-  .bars div { flex:1; display:flex; flex-direction:column; justify-content:flex-end; align-items:center; height:100%; font-size:11px; color:var(--muted); }
-  .bars span { display:block; width:100%; background:var(--accent); border-radius:4px; margin-bottom:4px; }
-  .post { border-top:1px solid var(--line); padding:14px 0; }
-  .who { color:var(--accent); font-size:14px; font-weight:600; }
-  .verse { font:italic 17px/1.5 Georgia, serif; color:var(--soft); }
-  ol { padding-left:22px; margin:6px 0 12px; } li { margin-bottom:6px; }
-</style>
 </head>
-<body>
-<main>
-  <div class="brand">Lambano</div>
-  <div id="app"><p class="muted">Loading…</p></div>
-  <p class="muted" style="margin-top:40px">Lambano is a faith-centred app for Android that helps people keep the limits they set on their phone.
-    On Android? Install Lambano and join from the app with your group's code. <a href="privacy.html" style="color:var(--accent)">Privacy notice</a></p>
-</main>
+<body style="background:#1C1D1F;color:#E9E6E0;font:17px/1.5 system-ui,sans-serif;padding:32px">
+<p>This page has moved to <a style="color:#A8BFA3" id="go" href="https://lambano.app/group/">lambano.app</a>.</p>
 <script>
-(() => {
-  const params = new URLSearchParams(location.hash.slice(1));
-  const code = (params.get("c") || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
-  const server = (params.get("s") || "").replace(/\/$/, "");
-  if (!/^https:\/\/[a-z0-9]{20}\.supabase\.co$/.test(server)) {
-    document.getElementById("app").innerHTML = '<p class="error">This link is incomplete. Ask your group leader to send it again.</p>';
-    return;
-  }
-  // A member's key is saved together with the server it came from, and only ever sent back to that
-  // server. A link naming a different server starts afresh instead of handing the key over.
-  const key = "lambano-group-" + code;
-  const app = document.getElementById("app");
-  let token = null;
-  try {
-    const saved = JSON.parse(localStorage.getItem(key) || "null");
-    if (saved && saved.server === server && typeof saved.token === "string") token = saved.token;
-  } catch (e) {}
-  const save = (t) => { try { localStorage.setItem(key, JSON.stringify({ server, token: t })); } catch (e) {} };
-
-  const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
-  const localToday = () => { const d = new Date(); return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); };
-
-  async function call(action, extra = {}) {
-    const r = await fetch(server + "/functions/v1/group", {
-      method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ action, code, token, today: localToday(), ...extra }),
-    });
-    const body = await r.json().catch(() => ({}));
-    if (!r.ok) {
-      if (r.status === 401) { try { if (token) localStorage.removeItem(key); } catch (e) {} token = null; }
-      throw new Error(body.error || "Something went wrong. Please try again.");
-    }
-    return body;
-  }
-  const show = (html) => { app.innerHTML = html; };
-  function fail(e) {
-    show(`<div class="card"><p class="error">${esc(e.message || e)}</p><button class="secondary" id="retry">Try again</button></div>`);
-    document.getElementById("retry").addEventListener("click", start);
-  }
-
-  async function start() {
-    if (!code || !server) return show(`<h1>Group link not complete</h1><div class="card"><p>Ask whoever shared it to send the link again.</p></div>`);
-    if (token) {
-      try { return render(await call("view")); } catch (e) { if (token) return fail(e); }
-    }
+// Group pages now live on lambano.app. Anyone who already joined here carries their membership
+// across in the part after #, which is never sent to any server; the new page saves it and clears it.
+(function () {
+  var p = new URLSearchParams(location.hash.slice(1));
+  var code = (p.get("c") || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+  var out = new URLSearchParams();
+  if (code) {
+    out.set("c", code);
     try {
-      const p = await call("preview");
-      show(`<h1>${esc(p.name)}</h1>
-        ${p.commitment ? `<p class="big accent">${esc(p.commitment)}</p>` : ""}
-        ${p.description ? `<p>${esc(p.description)}</p>` : ""}
-        <p class="muted">${p.members} ${p.members === 1 ? "person has" : "people have"} joined. ${p.lengthDays} days from ${esc(p.startDate)}.</p>
-        <div class="card">
-          <label for="name">Your name, as the group will see it</label>
-          <input id="name" maxlength="40" autocomplete="given-name">
-          <button class="primary" id="join">Join the group</button>
-          <p class="muted" style="margin-top:12px">No account or email needed. This browser remembers you, so open the same link to check in each day.</p>
-        </div>`);
-      document.getElementById("join").addEventListener("click", async () => {
-        const name = document.getElementById("name").value.trim();
-        if (!name) return;
-        try {
-          const d = await call("join", { displayName: name });
-          token = d.token; save(token);
-          render(d);
-        } catch (e) { fail(e); }
-      });
-    } catch (e) { fail(e); }
+      var saved = JSON.parse(localStorage.getItem("lambano-group-" + code) || "null");
+      if (saved && typeof saved.token === "string" && /^https:\/\/[a-z0-9]{20}\.supabase\.co$/.test(saved.server || "")) out.set("k", saved.token);
+    } catch (e) {}
   }
-
-  function render(d) {
-    const g = d.group, day = d.day, len = g.lengthDays;
-    const mine = (d.me.checkins || []).find((c) => c.day === day);
-    const plan = g.kind === "plan" && g.plan && g.plan.days ? g.plan.days[day - 1] : null;
-    const status = day < 1 ? `Starts ${esc(g.startDate)}.` : day > len ? "Finished. Well done, everyone." : `Day ${day} of ${len}, with ${d.members} ${d.members === 1 ? "person" : "people"}.`;
-    const max = Math.max(1, d.members);
-    const bars = (d.progress || []).map((p) => `<div><span style="height:${Math.max(4, Math.round(p.kept / max * 80))}%"></span>${p.day}</div>`).join("");
-    show(`<h1>${esc(g.name)}</h1>
-      ${g.commitment ? `<p class="big accent">${esc(g.commitment)}</p>` : ""}
-      ${g.description ? `<p>${esc(g.description)}</p>` : ""}
-      <p>${status}</p>
-      ${day >= 1 && day <= len ? `<div class="card">
-        <p class="big">${d.keptToday} of ${d.members} kept it today</p>
-        <div class="bars" aria-label="How many kept it on each of the last days">${bars}</div>
-      </div>` : ""}
-      ${plan ? `<div class="card">
-        ${plan.title ? `<p class="big">${esc(plan.title)}</p>` : ""}
-        ${plan.readings ? `<p class="verse">Read: ${esc(plan.readings)}</p>` : ""}
-        ${plan.note ? `<p>${esc(plan.note)}</p>` : ""}
-        ${plan.prayer && plan.prayer.length ? `<p class="muted">Pray</p><ol>${plan.prayer.map((x) => `<li>${esc(x)}</li>`).join("")}</ol>` : ""}
-      </div>` : ""}
-      ${day >= 1 && day <= len ? (mine && mine.kept
-        ? `<p class="accent big">You kept it today.</p>`
-        : `<button class="primary" id="kept">${g.kind === "plan" ? "I've done today's reading" : "I kept it today"}</button>`) : ""}
-      ${(d.quiet || []).length && d.me.isLeader ? `<div class="card"><p class="big">Quiet for a few days</p><p>${d.quiet.map(esc).join(", ")}</p><p class="muted">Only you, as leader, see this.</p></div>` : ""}
-      ${d.me.isLeader && (d.people || []).length ? `<details class="card"><summary class="big">People in the group (${d.people.length})</summary>
-        ${d.people.map((p) => `<p>${esc(p.name)}${p.isLeader ? ", leader" : ` <button class="link" data-remove="${esc(p.id)}" data-name="${esc(p.name)}">Remove</button>`}</p>`).join("")}
-        <p class="muted">Someone you remove can't see the group any more. If the code has been passed around, issue a new one too, so they can't join again with it.</p>
-        <button class="link" id="newcode">Issue a new code</button>
-        <p class="muted">Group code: ${esc(g.code)}. Everyone already in the group carries on as before; only the new code lets people join.</p>
-      </details>` : ""}
-      <h2>Encouragement</h2>
-      <label for="msg">A word, a prayer or a verse for the group</label>
-      <textarea id="msg" maxlength="500"></textarea>
-      <button class="secondary" id="send">Share with the group</button>
-      <div id="posts">${(d.posts || []).length ? d.posts.map((p) => `<div class="post">
-          <div class="who">${esc(p.author)}${p.byLeader ? ", leader" : ""}</div>
-          <p style="margin:6px 0">${esc(p.body)}</p>
-          <button class="link" data-amen="${esc(p.id)}">${p.amenedByMe ? "Amen said" : "Amen"}${p.amens ? ` (${p.amens})` : ""}</button>
-          ${p.mine || d.me.isLeader ? `<button class="link" data-hide="${esc(p.id)}">Remove</button>` : ""}
-        </div>`).join("") : `<p class="muted">Nothing yet. Be the first to encourage the group.</p>`}</div>
-      <p style="margin-top:28px"><button class="link" id="refresh">Refresh</button><button class="link" id="leave">Leave the group</button></p>`);
-    const on = (id, fn) => { const el = document.getElementById(id); if (el) el.addEventListener("click", fn); };
-    const act = async (a, extra) => { try { render(await call(a, extra)); } catch (e) { fail(e); } };
-    on("kept", () => act("checkin", { day, kept: true }));
-    on("send", () => { const body = document.getElementById("msg").value.trim(); if (body) act("post", { body }); });
-    on("refresh", () => act("view"));
-    on("leave", async () => {
-      if (!confirm("Leave this group?")) return;
-      try { await call("leave"); } catch (e) {}
-      try { localStorage.removeItem(key); } catch (e) {}
-      token = null; show(`<h1>You've left the group</h1><div class="card"><p>Thank you for taking part.</p></div>`);
-    });
-    document.querySelectorAll("[data-amen]").forEach((b) => b.addEventListener("click", () => act("amen", { postId: b.dataset.amen })));
-    document.querySelectorAll("[data-hide]").forEach((b) => b.addEventListener("click", () => act("hide", { postId: b.dataset.hide })));
-    document.querySelectorAll("[data-remove]").forEach((b) => b.addEventListener("click", () => {
-      if (confirm(`Remove ${b.dataset.name} from the group?`)) act("remove", { memberId: b.dataset.remove });
-    }));
-    on("newcode", () => { if (confirm("Make a new code for this group? The old one will stop letting new people join.")) act("newCode"); });
-  }
-
-  start();
+  var to = "https://lambano.app/group/" + (out.toString() ? "#" + out.toString() : "");
+  document.getElementById("go").href = to;
+  location.replace(to);
 })();
 </script>
 </body>
